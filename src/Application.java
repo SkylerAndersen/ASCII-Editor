@@ -2,8 +2,6 @@ import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.Border;
 import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.HashMap;
@@ -34,7 +32,17 @@ public class Application extends JFrame {
             BLACK_SHADOW);
     private JPanel sliderNob;
     private JPanel selectionSlider;
-    private InputHandler inputHandler;
+    private JLabel charsForView, previewChar;
+    private char[] sliderDisplay;
+    private final char[] chars = {'`', ' ', '.', ' ', '-', ' ', '\'', ' ', ':', ' ', '_', ' ', ',', ' ', '^', ' ',
+            '=', ' ', ';', ' ', '>', ' ', '<', ' ', '+', ' ', '!', ' ', 'r', ' ', 'c', ' ', '*', ' ', '/', ' ', 'z',
+            ' ', '?', ' ', 's', ' ', 'L', ' ', 'T', ' ', 'v', ' ', ')', ' ', 'J', ' ', '7', ' ', '(', ' ', '|', ' ',
+            'F', ' ', 'i', ' ', '{', ' ', 'C', ' ', '}', ' ', 'f', ' ', 'I', ' ', '3', ' ', '1', ' ', 't', ' ', 'l',
+            ' ', 'u', ' ', '[', ' ', 'n', ' ', 'e', ' ', 'o', ' ', 'Z', ' ', '5', ' ', 'Y', ' ', 'x', ' ', 'j', ' ',
+            'y', ' ', 'a', ' ', ']', ' ', '2', ' ', 'E', ' ', 'S', ' ', 'w', ' ', 'q', ' ', 'k', ' ', 'P', ' ', '6',
+            ' ', 'h', ' ', '9', ' ', 'd', ' ', '4', ' ', 'V', ' ', 'p', ' ', 'O', ' ', 'G', ' ', 'b', ' ', 'U', ' ',
+            'A', ' ', 'K', ' ', 'X', ' ', 'H', ' ', 'm', ' ', '8', ' ', 'R', ' ', 'D', ' ', '#', ' ', '$', ' ', 'B',
+            ' ', 'g', ' ', '0', ' ', 'M', ' ', 'N', ' ', 'W', ' ', 'Q', ' ', '%', ' ', '&', ' ', '@'};
     public Application () {
         scheduler = new SimpleScheduler();
         if (!scheduler.ok() || !loadIcons())
@@ -48,12 +56,14 @@ public class Application extends JFrame {
         displayMappings = new HashMap<>();
         selectionSlider = JPanelOfSize(150,16);
         sliderNob = new JPanel();
+        sliderDisplay = new char[]{'@',' ','$',' ','#',' ','M',' ','G',' ','U',' '};
         setSize(new Dimension(1000,800));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         setupUI();
         setVisible(true);
         setupInputHandler();
+        setSliderPos(0);
     }
 
     public void renderPress (BUTTON button) {
@@ -85,6 +95,13 @@ public class Application extends JFrame {
     public void setSliderPos (int offset) {
         sliderNob.setBounds(offset,0,32,16);
         selectionSlider.add(sliderNob);
+        int offsetIntoChars = (int) ((offset / 118.0) * chars.length);
+        for (int i = 0; i < sliderDisplay.length; i++)
+            sliderDisplay[i] = (i+offsetIntoChars < chars.length) ? chars[i+offsetIntoChars] : ' ';
+
+        charsForView.setText(new String(sliderDisplay));
+        previewChar.setText("" + ((sliderDisplay[0] != ' ') ? sliderDisplay[0] : sliderDisplay[1]));
+        charsForView.repaint();
         selectionSlider.repaint();
     }
 
@@ -107,8 +124,8 @@ public class Application extends JFrame {
         JPanel[] dragables = {selectionSlider};
 
 
-        inputHandler = new InputHandler(this,buttons,buttonComponents,displays,displayComponents,
-                clickables,dragables);
+        InputHandler inputHandler = new InputHandler(this,buttons,buttonComponents,displays,
+                displayComponents,clickables,dragables);
     }
 
     private boolean loadIcons () {
@@ -177,18 +194,25 @@ public class Application extends JFrame {
                 2), BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(8,8,
                 8,8,GRAY),BorderFactory.createMatteBorder(4,8,0,0,
                 BLACK_SHADOW))));
+        previewArea.setLayout(null);
+        previewChar = new JLabel("@");
+        previewChar.setBounds(0,0,150,150);
+        previewChar.setHorizontalAlignment(SwingConstants.CENTER);
+        previewChar.setVerticalAlignment(SwingConstants.CENTER);
+        previewChar.setFont(MONOSPACED.deriveFont(112f));
+        previewChar.setForeground(WHITE);
+        previewArea.add(previewChar);
         displayMappings.put(REFRESHABLE.PREVIEW,previewArea);
 
-        char[] charArr = {'@',' ','$',' ','#',' ','M',' ','G',' ','U',' ','L'};
         JPanel charViewer = JPanelOfSize(150,32);
         charViewer.setBorder(BorderFactory.createMatteBorder(8,16,0,0,BLACK_SHADOW));
         charViewer.setBackground(BLACK);
         charViewer.setLayout(null);
         displayMappings.put(REFRESHABLE.CHAR_DISPLAY,charViewer);
 
-        JLabel charsForView = new JLabel(new String(charArr));
+        charsForView = new JLabel(new String(sliderDisplay));
         charsForView.setFont(MONOSPACED);
-        charsForView.setBounds(20,1,150,32);
+        charsForView.setBounds(10,1,140,32);
         charsForView.setForeground(WHITE);
         charViewer.add(charsForView);
 
