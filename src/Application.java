@@ -1,7 +1,10 @@
 import javax.imageio.ImageIO;
 import javax.swing.*;
+import javax.swing.border.Border;
 import java.awt.*;
+import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.HashMap;
 
 public class Application extends JFrame {
     boolean[][][] brushPatterns;
@@ -14,10 +17,28 @@ public class Application extends JFrame {
     private final Color BLACK_SHADOW = new Color(32,43,51);
     private final Font MONOSPACED = new Font("Monospaced",Font.PLAIN,18);
     private ImageIcon paintBrush, eraser, paintBucket;
+    private SimpleScheduler scheduler;
+    private HashMap<Application.BUTTON,Long> timeOfLastPress;
+    private HashMap<Application.BUTTON,JPanel> buttonMappings;
+    private final Border unpressedButton = BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(
+                    1,1, 0,0,BLUE_HIGHLIGHT),
+            BorderFactory.createMatteBorder(0,0,2,4,BLACK_SHADOW));
+    private final Border pressedButton = BorderFactory.createMatteBorder(2,4,0,0,BLACK_SHADOW);
+    private final Border altUnpressedButton = BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(
+            1,1,0,0,BLUE_HIGHLIGHT),
+            BorderFactory.createMatteBorder(0,0,3,4,BLACK_SHADOW));
+    private final Border altPressedButton = BorderFactory.createMatteBorder(3,4,0,0,
+            BLACK_SHADOW);
     public Application () {
-        if (!loadIcons())
+        scheduler = new SimpleScheduler();
+        if (!scheduler.ok() || !loadIcons())
             return;
 
+        timeOfLastPress = new HashMap<>();
+        for (Application.BUTTON button : Application.BUTTON.values())
+            timeOfLastPress.put(button,0L);
+
+        buttonMappings = new HashMap<>();
         setSize(new Dimension(1000,800));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
@@ -26,7 +47,28 @@ public class Application extends JFrame {
     }
 
     public void renderPress (BUTTON button) {
+        // just render press
+        Border border = (button == BUTTON.ADD_BRUSH) ? altPressedButton : pressedButton;
+        buttonMappings.get(button).setBorder(border);
+        buttonMappings.get(button).repaint();
+        timeOfLastPress.put(button,System.currentTimeMillis());
+    }
 
+    public synchronized void renderButtonUnpressed (BUTTON button) {
+        // compute time since press
+        long longTimeSincePress = System.currentTimeMillis() - timeOfLastPress.get(button);
+        int timeSincePress = (longTimeSincePress > Integer.MAX_VALUE) ? Integer.MAX_VALUE : (int) longTimeSincePress;
+
+        // if time sine press was less than 0.5 seconds, keep button down for remainder of second
+        if (timeSincePress < 500) {
+            scheduler.runInXMillis(500-timeSincePress,() -> {renderButtonUnpressed(button);});
+            return;
+        }
+
+        // render press undoing
+        Border border = (button == BUTTON.ADD_BRUSH) ? altUnpressedButton : unpressedButton;
+        buttonMappings.get(button).setBorder(border);
+        buttonMappings.get(button).repaint();
     }
 
     public void refresh (REFRESHABLE element) {
@@ -40,8 +82,19 @@ public class Application extends JFrame {
             temp[0] = ImageIO.read(new File(dir + "paint-brush.png"));
             temp[1] = ImageIO.read(new File(dir + "eraser.png"));
             temp[2] = ImageIO.read(new File(dir + "paint-bucket.png"));
-            for (int i = 0; i < 3; i++)
-                temp[i] = temp[i].getScaledInstance(24,24,Image.SCALE_AREA_AVERAGING);
+            for (int i = 0; i < 3; i++) {
+                BufferedImage currImage = (BufferedImage) temp[i];
+                for (int x = 0; x < currImage.getWidth(); x++) {
+                    for (int y = 0; y < currImage.getHeight(); y++) {
+                        if ((currImage.getRGB(x,y) >> 24 & 0xFF) == 0)
+                            continue;
+                        int newColor = (currImage.getRGB(x,y) & 0xFF000000) | (BLACK_SHADOW.getRGB() & 0x00FFFFFF);
+                        currImage.setRGB(x,y,newColor);
+                    }
+                }
+                currImage.flush();
+                temp[i] = currImage.getScaledInstance(24, 24, Image.SCALE_AREA_AVERAGING);
+            }
             paintBrush = new ImageIcon(temp[0]);
             eraser = new ImageIcon(temp[1]);
             paintBucket = new ImageIcon(temp[2]);
@@ -85,7 +138,8 @@ public class Application extends JFrame {
         previewArea.setBackground(BLACK);
         previewArea.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BLACK_SHADOW,
                 2), BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(8,8,
-                8,8,GRAY),BorderFactory.createMatteBorder(4,8,0,0,BLACK_SHADOW))));
+                8,8,GRAY),BorderFactory.createMatteBorder(4,8,0,0,
+                BLACK_SHADOW))));
 
         char[] charArr = {'@',' ','$',' ','#',' ','M',' ','G',' ','U',' ','L'};
         JPanel charViewer = JPanelOfSize(150,32);
@@ -118,17 +172,21 @@ public class Application extends JFrame {
         JPanel[] buttonsArr = new JPanel[3];
         for (int i = 0; i < 3; i++) {
             buttonsArr[i] = JPanelOfSize(32,32);
-            buttonsArr[i].setBackground(BLACK);
+            buttonsArr[i].setBackground(GRAY);
             buttonsArr[i].setLayout(new BorderLayout());
             JLabel label = new JLabel();
             label.setHorizontalAlignment(SwingConstants.CENTER);
             label.setVerticalAlignment(SwingConstants.CENTER);
             buttonsArr[i].add(label);
-            buttonsArr[i].setBorder(BorderFactory.createMatteBorder(2,2,2,2,BLACK_SHADOW));
+            buttonsArr[i].setBorder(unpressedButton);
         }
         ((JLabel) buttonsArr[0].getComponent(0)).setIcon(paintBrush);
         ((JLabel) buttonsArr[1].getComponent(0)).setIcon(eraser);
         ((JLabel) buttonsArr[2].getComponent(0)).setIcon(paintBucket);
+        buttonMappings.put(BUTTON.PAINT_BRUSH,buttonsArr[0]);
+        buttonMappings.put(BUTTON.ERASER,buttonsArr[1]);
+        buttonMappings.put(BUTTON.PAINT_BUCKET,buttonsArr[2]);
+
         buttons.add(buttonsArr[0]);
         buttons.add(spacer(27,27));
         buttons.add(buttonsArr[1]);
@@ -138,18 +196,20 @@ public class Application extends JFrame {
         JPanel brushEditor = JPanelOfSize(150,150);
         brushEditor.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BLACK_SHADOW,
                 2), BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(8,8,
-                8,8,GRAY),BorderFactory.createMatteBorder(4,8,0,0,BLACK_SHADOW))));
+                8,8,GRAY),BorderFactory.createMatteBorder(4,8,0,0,
+                BLACK_SHADOW))));
         brushEditor.setBackground(BLACK);
 
         JPanel addBrushButton = JPanelOfSize(150,28);
-        addBrushButton.setBorder(BorderFactory.createMatteBorder(1,1,4,8,BLACK_SHADOW));
+        addBrushButton.setBorder(altUnpressedButton);
         addBrushButton.setBackground(GRAY);
         addBrushButton.setLayout(null);
         JLabel addButtonLabel = new JLabel("Save to Presets\t\t+");
         addButtonLabel.setFont(MONOSPACED.deriveFont(12f));
-        addButtonLabel.setBounds(8,-2,150,28);
+        addButtonLabel.setBounds(10,-1,150,28);
         addButtonLabel.setForeground(BLACK_SHADOW);
         addBrushButton.add(addButtonLabel);
+        buttonMappings.put(BUTTON.ADD_BRUSH,addBrushButton);
 
         leftSidebar.add(spacer(16,16));
         leftSidebar.add(previewArea);
@@ -169,7 +229,7 @@ public class Application extends JFrame {
     }
 
     public enum BUTTON {
-        PAINT_BRUSH, PAINT_BUCKET, ERASER
+        PAINT_BRUSH, PAINT_BUCKET, ERASER, ADD_BRUSH
     }
 
     public enum REFRESHABLE {
