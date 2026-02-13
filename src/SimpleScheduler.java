@@ -24,6 +24,7 @@ public class SimpleScheduler {
     }
     public void runInXMillis (int delay, Runnable task) {
         synchronized (notifier) {
+            System.out.println("Queued task for: " + delay);
             tasks.addLast(new Pair(System.currentTimeMillis()+delay,task));
             notifier.notifyAll();
         }
@@ -54,12 +55,15 @@ public class SimpleScheduler {
                 while (true) {
                     long currentTime = System.currentTimeMillis();
                     long minTimeForExecution = tasks.get(0).timeForExecution;
-                    for (int i = 0; i < tasks.size(); i++) {
-                        if (tasks.get(i).timeForExecution <= currentTime) {
+                    for (int i = tasks.size()-1; i >= 0; i--) {
+                        if (tasks.get(i).timeForExecution <= currentTime)
                             tasksToRun.add(tasks.get(i).task);
-                        }
+
                         if (tasks.get(i).timeForExecution < minTimeForExecution)
                             minTimeForExecution = tasks.get(i).timeForExecution;
+
+                        if (tasks.get(i).timeForExecution <= currentTime)
+                            tasks.remove(i);
                     }
 
                     if (tasksToRun.size() > 0)

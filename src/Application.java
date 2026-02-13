@@ -2,6 +2,8 @@ import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.Border;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.HashMap;
@@ -17,9 +19,10 @@ public class Application extends JFrame {
     private final Color BLACK_SHADOW = new Color(32,43,51);
     private final Font MONOSPACED = new Font("Monospaced",Font.PLAIN,18);
     private ImageIcon paintBrush, eraser, paintBucket;
-    private SimpleScheduler scheduler;
+    private final SimpleScheduler scheduler;
     private HashMap<Application.BUTTON,Long> timeOfLastPress;
     private HashMap<Application.BUTTON,JPanel> buttonMappings;
+    private HashMap<Application.REFRESHABLE,JPanel> displayMappings;
     private final Border unpressedButton = BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(
                     1,1, 0,0,BLUE_HIGHLIGHT),
             BorderFactory.createMatteBorder(0,0,2,4,BLACK_SHADOW));
@@ -29,6 +32,9 @@ public class Application extends JFrame {
             BorderFactory.createMatteBorder(0,0,3,4,BLACK_SHADOW));
     private final Border altPressedButton = BorderFactory.createMatteBorder(3,4,0,0,
             BLACK_SHADOW);
+    private JPanel sliderNob;
+    private JPanel selectionSlider;
+    private InputHandler inputHandler;
     public Application () {
         scheduler = new SimpleScheduler();
         if (!scheduler.ok() || !loadIcons())
@@ -39,11 +45,15 @@ public class Application extends JFrame {
             timeOfLastPress.put(button,0L);
 
         buttonMappings = new HashMap<>();
+        displayMappings = new HashMap<>();
+        selectionSlider = JPanelOfSize(150,16);
+        sliderNob = new JPanel();
         setSize(new Dimension(1000,800));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         setupUI();
         setVisible(true);
+        setupInputHandler();
     }
 
     public void renderPress (BUTTON button) {
@@ -55,6 +65,7 @@ public class Application extends JFrame {
     }
 
     public synchronized void renderButtonUnpressed (BUTTON button) {
+        System.out.println("render method called");
         // compute time since press
         long longTimeSincePress = System.currentTimeMillis() - timeOfLastPress.get(button);
         int timeSincePress = (longTimeSincePress > Integer.MAX_VALUE) ? Integer.MAX_VALUE : (int) longTimeSincePress;
@@ -71,8 +82,33 @@ public class Application extends JFrame {
         buttonMappings.get(button).repaint();
     }
 
+    public void setSliderPos (int offset) {
+        sliderNob.setBounds(offset,0,32,16);
+        selectionSlider.add(sliderNob);
+        selectionSlider.repaint();
+    }
+
     public void refresh (REFRESHABLE element) {
 
+    }
+
+    private void setupInputHandler () {
+        Application.BUTTON[] buttons = Application.BUTTON.values();
+        Object[] buttonComponents = new Object[buttons.length];
+        for (int i = 0; i < buttonComponents.length; i++)
+            buttonComponents[i] = buttonMappings.get(buttons[i]);
+        Application.REFRESHABLE[] displays = Application.REFRESHABLE.values();
+        Object[] displayComponents = new Object[displays.length];
+        for (int i = 0; i < displayComponents.length; i++)
+            displayComponents[i] = displayMappings.get(displayComponents[i]);
+        JPanel[] clickables = new JPanel[buttonComponents.length];
+        for (int i = 0; i < clickables.length; i++)
+            clickables[i] = (JPanel) buttonComponents[i];
+        JPanel[] dragables = {selectionSlider};
+
+
+        inputHandler = new InputHandler(this,buttons,buttonComponents,displays,displayComponents,
+                clickables,dragables);
     }
 
     private boolean loadIcons () {
@@ -131,6 +167,7 @@ public class Application extends JFrame {
         leftSidebar.setBackground(BLUE);
         mainArea.setBackground(BLACK);
         mainArea.setBorder(BorderFactory.createMatteBorder(8,16,0,0,BLACK_SHADOW));
+        displayMappings.put(REFRESHABLE.MAIN,mainArea);
         leftSidebar.setBorder(BorderFactory.createMatteBorder(0,0,8,12,BLUE_SHADOW));
         leftSidebar.setLayout(new BoxLayout(leftSidebar,BoxLayout.Y_AXIS));
 
@@ -140,12 +177,14 @@ public class Application extends JFrame {
                 2), BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(8,8,
                 8,8,GRAY),BorderFactory.createMatteBorder(4,8,0,0,
                 BLACK_SHADOW))));
+        displayMappings.put(REFRESHABLE.PREVIEW,previewArea);
 
         char[] charArr = {'@',' ','$',' ','#',' ','M',' ','G',' ','U',' ','L'};
         JPanel charViewer = JPanelOfSize(150,32);
         charViewer.setBorder(BorderFactory.createMatteBorder(8,16,0,0,BLACK_SHADOW));
         charViewer.setBackground(BLACK);
         charViewer.setLayout(null);
+        displayMappings.put(REFRESHABLE.CHAR_DISPLAY,charViewer);
 
         JLabel charsForView = new JLabel(new String(charArr));
         charsForView.setFont(MONOSPACED);
@@ -153,17 +192,16 @@ public class Application extends JFrame {
         charsForView.setForeground(WHITE);
         charViewer.add(charsForView);
 
-        JPanel selectionSlider = JPanelOfSize(150,16);
         selectionSlider.setBorder(BorderFactory.createMatteBorder(8,16,0,0,BLACK_SHADOW));
         selectionSlider.setBackground(BLACK);
         selectionSlider.setLayout(null);
-        JPanel sliderNob = new JPanel();
         sliderNob.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1,1,
                 0,0,BLUE_HIGHLIGHT),
                 BorderFactory.createMatteBorder(0,0,2,4,BLACK_SHADOW)));
-        sliderNob.setBounds(0,0,32,16);
         sliderNob.setBackground(GRAY);
+        sliderNob.setBounds(0,0,32,16);
         selectionSlider.add(sliderNob);
+        displayMappings.put(REFRESHABLE.SLIDER,selectionSlider);
 
         JPanel buttons = JPanelOfSize(150,32);
         buttons.setOpaque(false);
@@ -199,6 +237,7 @@ public class Application extends JFrame {
                 8,8,GRAY),BorderFactory.createMatteBorder(4,8,0,0,
                 BLACK_SHADOW))));
         brushEditor.setBackground(BLACK);
+        displayMappings.put(REFRESHABLE.BRUSH,brushEditor);
 
         JPanel addBrushButton = JPanelOfSize(150,28);
         addBrushButton.setBorder(altUnpressedButton);
