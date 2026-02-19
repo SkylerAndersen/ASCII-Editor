@@ -7,6 +7,14 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
     private HashMap<Object,Application.REFRESHABLE> displayMappings;
     private Application application;
     private boolean[] buttonIsPressed;
+    private HashMap<Character, Integer> drawableIndicies;
+    private boolean[] hasBeenPressed;
+    private final char[] drawables = {'`', '.', '-', '\'', ':', '_', ',', '^', '=', ';', '>', '<', '+',
+            '!', 'r', 'c', '*', '/', 'z', '?', 's', 'L', 'T', 'v', ')', 'J', '7', '(', '|', 'F', 'i',
+            '{', 'C', '}', 'f', 'I', '3', '1', 't', 'l', 'u', '[', 'n', 'e', 'o', 'Z', '5', 'Y', 'x',
+            'j', 'y', 'a', ']', '2', 'E', 'S', 'w', 'q', 'k', 'P', '6', 'h', '9', 'd', '4', 'V', 'p',
+            'O', 'G', 'b', 'U', 'A', 'K', 'X', 'H', 'm', '8', 'R', 'D', '#', '$', 'B', 'g', '0', 'M',
+            'N', 'W', 'Q', '%', '&', '@'};
     public InputHandler (Application application, Application.BUTTON[] buttons, Object[] buttonComponents,
                          Application.REFRESHABLE[] displays, Object[] displayComponents, Container[] clickables,
                          Container[] dragables) {
@@ -25,6 +33,12 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
         buttonIsPressed = new boolean[buttons.length];
         for (int i = 0; i < buttonIsPressed.length; i++)
             buttonIsPressed[i] = false;
+        drawableIndicies = new HashMap<>();
+        hasBeenPressed = new boolean[drawables.length];
+        for (int i = 0; i < hasBeenPressed.length; i++)
+            hasBeenPressed[i] = false;
+        for (int i = 0; i < drawables.length; i++)
+            drawableIndicies.put(drawables[i],i);
     }
 
     @Override
@@ -34,12 +48,31 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
 
     @Override
     public void keyPressed(KeyEvent e) {
+        if (!drawableIndicies.containsKey(e.getKeyChar()))
+            return;
 
+        char character = e.getKeyChar();
+        int index = drawableIndicies.get(character);
+        if (hasBeenPressed[index])
+            return;
+
+        // get slider pos for char
+        int pos = application.getSliderPosOf(character);
+        if (pos == -1)
+            return;
+
+        // move slider to that pos
+        application.setSliderPos(pos);
+        hasBeenPressed[index] = true;
     }
 
     @Override
     public void keyReleased(KeyEvent e) {
+        if (!drawableIndicies.containsKey(e.getKeyChar()))
+            return;
 
+        int index = drawableIndicies.get(e.getKeyChar());
+        hasBeenPressed[index] = false;
     }
 
     @Override

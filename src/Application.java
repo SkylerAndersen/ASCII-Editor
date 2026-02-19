@@ -60,6 +60,7 @@ public class Application extends JFrame {
         setSize(new Dimension(1000,800));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        setTitle("ASCII Painter");
         setupUI();
         setVisible(true);
         setupInputHandler();
@@ -92,7 +93,35 @@ public class Application extends JFrame {
         buttonMappings.get(button).repaint();
     }
 
+    public int getSliderPosOf (char character) {
+        int i;
+        for (i = 0; i < chars.length; i++) {
+            if (chars[i] == character)
+                break;
+        }
+        if (i == chars.length)
+            return -1;
+
+        // convert index to slider pos
+        int pos = (int) ((double) i / chars.length * 118);
+
+        // check if it's off by one. Check correctness and return
+        int testIndex;
+        char testResult;
+        for (int testPos = pos - 2; testPos < pos + 3; testPos++) {
+            testIndex = (int) ((testPos / 118.0) * chars.length);
+            testResult = (chars[testIndex] != ' ') ? chars[testIndex] : chars[testIndex+1];
+
+            if (testResult == character)
+                return testPos;
+        }
+
+        // unsuccessful somehow
+        return -1;
+    }
+
     public void setSliderPos (int offset) {
+        System.out.println("Pos set to: " + offset);
         sliderNob.setBounds(offset,0,32,16);
         selectionSlider.add(sliderNob);
         int offsetIntoChars = (int) ((offset / 118.0) * chars.length);
@@ -129,7 +158,7 @@ public class Application extends JFrame {
     }
 
     private boolean loadIcons () {
-        String dir = System.getProperty("user.dir") + "/src/";
+        String dir = System.getProperty("user.dir") + "/src/res/";
         try {
             Image[] temp = new Image[3];
             temp[0] = ImageIO.read(new File(dir + "paint-brush.png"));
