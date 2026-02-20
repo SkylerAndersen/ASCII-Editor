@@ -31,8 +31,9 @@ public class Application extends JFrame {
     private final Border altPressedButton = BorderFactory.createMatteBorder(3,4,0,0,
             BLACK_SHADOW);
     private JPanel sliderNob;
-    private JPanel selectionSlider;
+    private JPanel selectionSlider, brushEditor;
     private JLabel charsForView, previewChar;
+    private BufferedImage brushPreviewImage;
     private char[] sliderDisplay;
     private final char[] chars = {'`', ' ', '.', ' ', '-', ' ', '\'', ' ', ':', ' ', '_', ' ', ',', ' ', '^', ' ',
             '=', ' ', ';', ' ', '>', ' ', '<', ' ', '+', ' ', '!', ' ', 'r', ' ', 'c', ' ', '*', ' ', '/', ' ', 'z',
@@ -65,6 +66,46 @@ public class Application extends JFrame {
         setVisible(true);
         setupInputHandler();
         setSliderPos(0);
+        scheduler.runInXMillis(1000,() -> {
+            drawPaintBrush(36,1);
+            drawPaintBrush(36,15);
+            drawPaintBrush(36,24);
+            drawPaintBrush(36,33);
+            drawPaintBrush(72,1);
+            drawPaintBrush(72,15);
+            drawPaintBrush(72,24);
+            drawPaintBrush(72,32);
+            drawPaintBrush(20,50);
+            drawPaintBrush(28,64);
+            drawPaintBrush(32,64);
+            drawPaintBrush(40,64);
+            drawPaintBrush(48,64);
+            drawPaintBrush(56,64);
+            drawPaintBrush(64,64);
+            drawPaintBrush(72,64);
+            drawPaintBrush(80,64);
+            drawPaintBrush(88,50);
+
+            refresh(REFRESHABLE.BRUSH);
+        });
+    }
+
+    public void drawPaintBrush (int x, int y) {
+        int redColor = 0xFFFF0000;
+        x = (x - 11) / 8; // scale x from JLabel internal coordinate to 16x16 panel coordinate
+        y = (y - 11) / 8; // scale y from JLabel internal coordinate to 16x16 panel coordinate
+        if (x < 0 || x > 15 || y < 0 || y > 15)
+            return;
+
+        brushPreviewImage.setRGB(x,y,redColor);
+    }
+
+    public void refresh (REFRESHABLE element) {
+        if (element == REFRESHABLE.BRUSH && brushEditor != null) {
+            brushPreviewImage.flush();
+            ((ImageIcon) ((JLabel) brushEditor.getComponent(0)).getIcon()).setImage(resizeBrush());
+            brushEditor.repaint();
+        }
     }
 
     public void renderPress (BUTTON button) {
@@ -134,10 +175,6 @@ public class Application extends JFrame {
         selectionSlider.repaint();
     }
 
-    public void refresh (REFRESHABLE element) {
-
-    }
-
     private void setupInputHandler () {
         Application.BUTTON[] buttons = Application.BUTTON.values();
         Object[] buttonComponents = new Object[buttons.length];
@@ -204,6 +241,16 @@ public class Application extends JFrame {
         output.setMaximumSize(new Dimension(width,height));
 
         return output;
+    }
+
+    private BufferedImage resizeBrush () {
+        BufferedImage scaleUp = new BufferedImage(128,128,BufferedImage.TYPE_INT_ARGB);
+        for (int x = 0; x < 128; x++) {
+            for (int y = 0; y < 128; y++) {
+                scaleUp.setRGB(x,y,brushPreviewImage.getRGB(x/8,y/8));
+            }
+        }
+        return scaleUp;
     }
 
     private void setupUI () {
@@ -284,12 +331,32 @@ public class Application extends JFrame {
         buttons.add(spacer(27,27));
         buttons.add(buttonsArr[2]);
 
-        JPanel brushEditor = JPanelOfSize(150,150);
+        brushEditor = JPanelOfSize(150,150);
         brushEditor.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BLACK_SHADOW,
                 2), BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(8,8,
                 8,8,GRAY),BorderFactory.createMatteBorder(4,8,0,0,
                 BLACK_SHADOW))));
         brushEditor.setBackground(BLACK);
+        JLabel brushPreview = new JLabel();
+        brushPreviewImage = new BufferedImage(16,16,BufferedImage.TYPE_INT_ARGB);
+        int blankColor = 0x00000000;
+        int redColor = 0xFFFF0000;
+        for (int i = 0; i < 256; i++) {
+            int x = i / 16;
+            int y = i % 16;
+            brushPreviewImage.setRGB(x,y,blankColor);
+        }
+
+        // scale up
+        BufferedImage scaleUp = resizeBrush();
+
+        ImageIcon brushPreviewImageIcon = new ImageIcon(scaleUp);
+        brushPreview.setIcon(brushPreviewImageIcon);
+        brushPreview.setVerticalAlignment(SwingConstants.CENTER);
+        brushPreview.setHorizontalAlignment(SwingConstants.CENTER);
+        brushEditor.setLayout(null);
+        brushPreview.setBounds(11,11,128,128);
+        brushEditor.add(brushPreview);
         displayMappings.put(REFRESHABLE.BRUSH,brushEditor);
 
         JPanel addBrushButton = JPanelOfSize(150,28);
