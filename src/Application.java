@@ -66,28 +66,6 @@ public class Application extends JFrame {
         setVisible(true);
         setupInputHandler();
         setSliderPos(0);
-        scheduler.runInXMillis(1000,() -> {
-            drawPaintBrush(36,1);
-            drawPaintBrush(36,15);
-            drawPaintBrush(36,24);
-            drawPaintBrush(36,33);
-            drawPaintBrush(72,1);
-            drawPaintBrush(72,15);
-            drawPaintBrush(72,24);
-            drawPaintBrush(72,32);
-            drawPaintBrush(20,50);
-            drawPaintBrush(28,64);
-            drawPaintBrush(32,64);
-            drawPaintBrush(40,64);
-            drawPaintBrush(48,64);
-            drawPaintBrush(56,64);
-            drawPaintBrush(64,64);
-            drawPaintBrush(72,64);
-            drawPaintBrush(80,64);
-            drawPaintBrush(88,50);
-
-            refresh(REFRESHABLE.BRUSH);
-        });
     }
 
     public void drawPaintBrush (int x, int y) {
@@ -180,18 +158,19 @@ public class Application extends JFrame {
         Object[] buttonComponents = new Object[buttons.length];
         for (int i = 0; i < buttonComponents.length; i++)
             buttonComponents[i] = buttonMappings.get(buttons[i]);
+
         Application.REFRESHABLE[] displays = Application.REFRESHABLE.values();
         Object[] displayComponents = new Object[displays.length];
         for (int i = 0; i < displayComponents.length; i++)
-            displayComponents[i] = displayMappings.get(displayComponents[i]);
+            displayComponents[i] = displayMappings.get(displays[i]);
+
         JPanel[] clickables = new JPanel[buttonComponents.length];
         for (int i = 0; i < clickables.length; i++)
             clickables[i] = (JPanel) buttonComponents[i];
-        JPanel[] dragables = {selectionSlider};
+        JPanel[] dragables = {selectionSlider,brushEditor};
 
 
-        InputHandler inputHandler = new InputHandler(this,buttons,buttonComponents,displays,
-                displayComponents,clickables,dragables);
+        new InputHandler(this,buttons,buttonComponents,displays,displayComponents,clickables,dragables);
     }
 
     private boolean loadIcons () {

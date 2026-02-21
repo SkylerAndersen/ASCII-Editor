@@ -117,9 +117,30 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
     @Override
     public void mouseDragged(MouseEvent e) {
         if (!buttonMappings.containsKey(e.getSource())) {
-            int x = e.getX()-16;
-            x = (x >= 0 && x <= 150-32) ? x : ((x < 0) ? 0 : 150-32);
-            application.setSliderPos(x);
+            Container displayObject = (Container) e.getSource();
+            while (!displayMappings.containsKey(displayObject) && displayObject.getParent() != null) {
+                displayObject = displayObject.getParent();
+            }
+            if (!displayMappings.containsKey(displayObject)) {
+                System.out.println("Can't find container.");
+                return;
+            }
+
+            switch (displayMappings.get(displayObject)) {
+                case SLIDER:
+                    int x = e.getX() - 16;
+                    x = (x >= 0 && x <= 150 - 32) ? x : ((x < 0) ? 0 : 150 - 32);
+                    application.setSliderPos(x);
+                    break;
+                case BRUSH:
+                    x = e.getX();
+                    int y = e.getY();
+                    x = (x >= 0 && x <= 150) ? x : ((x < 0) ? 0 : 150);
+                    y = (y >= 0 && y <= 150) ? y : ((y < 0) ? 0 : 150);
+                    application.drawPaintBrush(x,y);
+                    application.refresh(Application.REFRESHABLE.BRUSH);
+                    break;
+            }
         }
     }
 
