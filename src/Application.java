@@ -35,6 +35,7 @@ public class Application extends JFrame {
     private JLabel charsForView, previewChar;
     private BufferedImage brushPreviewImage;
     private char[] sliderDisplay;
+    private TOOL selectedTool;
     private final char[] chars = {'`', ' ', '.', ' ', '-', ' ', '\'', ' ', ':', ' ', '_', ' ', ',', ' ', '^', ' ',
             '=', ' ', ';', ' ', '>', ' ', '<', ' ', '+', ' ', '!', ' ', 'r', ' ', 'c', ' ', '*', ' ', '/', ' ', 'z',
             ' ', '?', ' ', 's', ' ', 'L', ' ', 'T', ' ', 'v', ' ', ')', ' ', 'J', ' ', '7', ' ', '(', ' ', '|', ' ',
@@ -66,16 +67,26 @@ public class Application extends JFrame {
         setVisible(true);
         setupInputHandler();
         setSliderPos(0);
+        selectedTool = TOOL.BRUSH;
+    }
+
+    public void selectTool (TOOL tool) {
+        selectedTool = tool;
     }
 
     public void drawPaintBrush (int x, int y) {
-        int redColor = 0xFFFF0000;
         x = (x - 11) / 8; // scale x from JLabel internal coordinate to 16x16 panel coordinate
         y = (y - 11) / 8; // scale y from JLabel internal coordinate to 16x16 panel coordinate
         if (x < 0 || x > 15 || y < 0 || y > 15)
             return;
 
-        brushPreviewImage.setRGB(x,y,redColor);
+        switch (selectedTool) {
+            case BRUSH:
+                brushPreviewImage.setRGB(x, y, WHITE.getRGB());
+                break;
+            case ERASER:
+                brushPreviewImage.setRGB(x,y,0x00000000);
+        }
     }
 
     public void refresh (REFRESHABLE element) {
@@ -319,7 +330,6 @@ public class Application extends JFrame {
         JLabel brushPreview = new JLabel();
         brushPreviewImage = new BufferedImage(16,16,BufferedImage.TYPE_INT_ARGB);
         int blankColor = 0x00000000;
-        int redColor = 0xFFFF0000;
         for (int i = 0; i < 256; i++) {
             int x = i / 16;
             int y = i % 16;
@@ -372,5 +382,9 @@ public class Application extends JFrame {
 
     public enum REFRESHABLE {
         PREVIEW, CHAR_DISPLAY, SLIDER, BRUSH, PRESET_AREA, MAIN
+    }
+
+    public enum TOOL {
+        BRUSH, ERASER, BUCKET
     }
 }

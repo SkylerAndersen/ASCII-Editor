@@ -87,6 +87,16 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
         if (buttonMappings.containsKey(e.getSource()) && !buttonIsPressed[buttonMappings.get(e.getSource())
                 .ordinal()]) {
             application.renderPress(buttonMappings.get(e.getSource()));
+            switch (buttonMappings.get(e.getSource())) {
+                case PAINT_BRUSH:
+                    application.selectTool(Application.TOOL.BRUSH);
+                    break;
+                case ERASER:
+                    application.selectTool(Application.TOOL.ERASER);
+                    break;
+                case PAINT_BUCKET:
+                    application.selectTool(Application.TOOL.BUCKET);
+            }
             buttonIsPressed[buttonMappings.get(e.getSource()).ordinal()] = true;
         }
 
