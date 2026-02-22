@@ -2,12 +2,13 @@ import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.Border;
 import java.awt.*;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.HashMap;
+import java.util.HashSet;
 
 public class Application extends JFrame {
-    boolean[][][] brushPatterns;
     private final Color BLUE = new Color(52,160,235);
     private final Color BLACK = new Color(45,56,65);
     private final Color WHITE = new Color(229,236,242);
@@ -31,11 +32,15 @@ public class Application extends JFrame {
     private final Border altPressedButton = BorderFactory.createMatteBorder(3,4,0,0,
             BLACK_SHADOW);
     private JPanel sliderNob;
+    private JPanel presetArea;
     private JPanel selectionSlider, brushEditor;
     private JLabel charsForView, previewChar;
     private BufferedImage brushPreviewImage;
     private char[] sliderDisplay;
     private TOOL selectedTool;
+    private InputHandler inputHandler;
+    private int numPresets;
+    private HashSet<JPanel> presetButtons;
     private final char[] chars = {'`', ' ', '.', ' ', '-', ' ', '\'', ' ', ':', ' ', '_', ' ', ',', ' ', '^', ' ',
             '=', ' ', ';', ' ', '>', ' ', '<', ' ', '+', ' ', '!', ' ', 'r', ' ', 'c', ' ', '*', ' ', '/', ' ', 'z',
             ' ', '?', ' ', 's', ' ', 'L', ' ', 'T', ' ', 'v', ' ', ')', ' ', 'J', ' ', '7', ' ', '(', ' ', '|', ' ',
@@ -56,6 +61,7 @@ public class Application extends JFrame {
 
         buttonMappings = new HashMap<>();
         displayMappings = new HashMap<>();
+        presetButtons = new HashSet<>();
         selectionSlider = JPanelOfSize(150,16);
         sliderNob = new JPanel();
         sliderDisplay = new char[]{'@',' ','$',' ','#',' ','M',' ','G',' ','U',' '};
@@ -66,8 +72,61 @@ public class Application extends JFrame {
         setupUI();
         setVisible(true);
         setupInputHandler();
+        numPresets = 0;
         setSliderPos(0);
         selectedTool = TOOL.BRUSH;
+
+    }
+
+    public void addPreset () {
+        scheduler.runInXMillis(0,() -> {
+            BufferedImage copy = new BufferedImage(16,16,BufferedImage.TYPE_INT_ARGB);
+            copy.getGraphics().drawImage(brushPreviewImage,0,0,null);
+            copy.flush();
+            ImageIcon icon = new ImageIcon(copy);
+            addPresetHelper(JOptionPane.showInputDialog("Add a name."),icon);});
+    }
+
+    public void addPresetHelper (String name, ImageIcon icon) {
+        // a blocking input popup call which inadvertently negates input handler's mouse released method
+        // we create a bogus mouse event that has the preset button to be released as the source
+        // all other fields zeroed
+        MouseEvent mouseReleaseOnAddBrush = new MouseEvent(buttonMappings.get(BUTTON.ADD_BRUSH),
+                0,0L,0,0,0,0,false,0);
+        // manual call to input handler mouseReleased
+        inputHandler.mouseReleased(mouseReleaseOnAddBrush);
+
+        // create preset and perform preset add
+        if (name == null)
+            return;
+        JPanel preset = getPreset(numPresets++);
+        JLabel label = ((JLabel) preset.getComponent(0));
+        label.setIcon(icon);
+        label.setText(name);
+        presetArea.add(preset);
+        presetArea.setPreferredSize(new Dimension(150,getScrollHeight(numPresets)));
+        presetArea.getParent().revalidate();
+        presetArea.getParent().repaint();
+
+        // ensure the preset button is recognized as such going forward
+        presetButtons.add(preset);
+    }
+
+    public void answerDynamicButton (JPanel buttonComponent) {
+        System.out.println("answering");
+        if (!presetButtons.contains(buttonComponent))
+            return;
+
+        System.out.println("We have a preset button");
+        BufferedImage imageToLoad = (BufferedImage) ((ImageIcon) ((JLabel) buttonComponent.getComponent(0)).getIcon()).getImage();
+        for (int x = 0; x < brushPreviewImage.getWidth(); x++) {
+            for (int y = 0; y < brushPreviewImage.getHeight(); y++) {
+                brushPreviewImage.setRGB(x,y,imageToLoad.getRGB(x,y));
+            }
+        }
+        brushPreviewImage.flush();
+        refresh(REFRESHABLE.BRUSH);
+        System.out.println("refreshing");
     }
 
     public void selectTool (TOOL tool) {
@@ -105,6 +164,13 @@ public class Application extends JFrame {
         timeOfLastPress.put(button,System.currentTimeMillis());
     }
 
+    public void renderPressOnDynamicButton (JPanel button) {
+        // just render press
+        button.setBorder(pressedButton);
+        button.repaint();
+        timeOfLastPress.put(Application.BUTTON.OTHER,System.currentTimeMillis());
+    }
+
     public synchronized void renderButtonUnpressed (BUTTON button) {
         System.out.println("render method called");
         // compute time since press
@@ -121,6 +187,23 @@ public class Application extends JFrame {
         Border border = (button == BUTTON.ADD_BRUSH) ? altUnpressedButton : unpressedButton;
         buttonMappings.get(button).setBorder(border);
         buttonMappings.get(button).repaint();
+    }
+
+    public synchronized void renderDynamicButtonUnpressed (JPanel button) {
+        System.out.println("render unpressed called");
+        // compute time since press
+        long longTimeSincePress = System.currentTimeMillis() - timeOfLastPress.get(BUTTON.OTHER);
+        int timeSincePress = (longTimeSincePress > Integer.MAX_VALUE) ? Integer.MAX_VALUE : (int) longTimeSincePress;
+
+        // if time sine press was less than 0.5 seconds, keep button down for remainder of second
+        if (timeSincePress < 500) {
+            scheduler.runInXMillis(500-timeSincePress,() -> {renderDynamicButtonUnpressed(button);});
+            return;
+        }
+
+        // render press undoing
+        button.setBorder(unpressedButton);
+        button.repaint();
     }
 
     public int getSliderPosOf (char character) {
@@ -165,23 +248,14 @@ public class Application extends JFrame {
     }
 
     private void setupInputHandler () {
-        Application.BUTTON[] buttons = Application.BUTTON.values();
-        Object[] buttonComponents = new Object[buttons.length];
-        for (int i = 0; i < buttonComponents.length; i++)
-            buttonComponents[i] = buttonMappings.get(buttons[i]);
+        inputHandler = new InputHandler(this);
 
-        Application.REFRESHABLE[] displays = Application.REFRESHABLE.values();
-        Object[] displayComponents = new Object[displays.length];
-        for (int i = 0; i < displayComponents.length; i++)
-            displayComponents[i] = displayMappings.get(displays[i]);
+        inputHandler.addDraggable(selectionSlider, REFRESHABLE.SLIDER);
+        inputHandler.addDraggable(brushEditor, REFRESHABLE.BRUSH);
 
-        JPanel[] clickables = new JPanel[buttonComponents.length];
-        for (int i = 0; i < clickables.length; i++)
-            clickables[i] = (JPanel) buttonComponents[i];
-        JPanel[] dragables = {selectionSlider,brushEditor};
+        for (Application.BUTTON button : buttonMappings.keySet())
+            inputHandler.addButton(buttonMappings.get(button),button);
 
-
-        new InputHandler(this,buttons,buttonComponents,displays,displayComponents,clickables,dragables);
     }
 
     private boolean loadIcons () {
@@ -359,6 +433,20 @@ public class Application extends JFrame {
         addBrushButton.add(addButtonLabel);
         buttonMappings.put(BUTTON.ADD_BRUSH,addBrushButton);
 
+        JPanel presetAreaPane = new JPanel();
+        JScrollPane presetScrollArea = new JScrollPane(presetAreaPane);
+        presetScrollArea.setMinimumSize(new Dimension(200,100));
+        presetScrollArea.setBackground(BLUE);
+        presetScrollArea.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        presetScrollArea.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
+        presetScrollArea.setBorder(BorderFactory.createEmptyBorder(16,16,16,6));
+        presetAreaPane.setBackground(BLUE);
+
+        presetArea = new JPanel();
+        presetArea.setLayout(null);
+        presetArea.setBackground(BLUE);
+        presetAreaPane.add(presetArea);
+
         leftSidebar.add(spacer(16,16));
         leftSidebar.add(previewArea);
         leftSidebar.add(spacer(32,32));
@@ -371,13 +459,47 @@ public class Application extends JFrame {
         leftSidebar.add(brushEditor);
         leftSidebar.add(spacer(16,8));
         leftSidebar.add(addBrushButton);
+        leftSidebar.add(presetScrollArea);
 
         add(mainArea,BorderLayout.CENTER);
         add(leftSidebar,BorderLayout.WEST);
     }
 
+    private JPanel getPreset (int i) {
+        JPanel output = new JPanel();
+        int x = (i % 2 == 1) ? 80 : 0;
+        int y = (i/2) * 34;
+
+        output.setBackground(GRAY);
+        output.setBorder(unpressedButton);
+        output.setBounds(x,y,70,24);
+        output.setLayout(new BorderLayout());
+
+        JLabel label = new JLabel();
+        label.setText("Circle");
+        label.setIcon(new ImageIcon (paintBrush.getImage().getScaledInstance(16,16,Image.SCALE_AREA_AVERAGING)));
+        label.setHorizontalAlignment(SwingConstants.LEFT);
+        label.setBorder(BorderFactory.createEmptyBorder(3,3,3,3));
+        label.setForeground(BLACK);
+        output.add(label);
+
+        inputHandler.addButton(output,BUTTON.OTHER);
+
+        return output;
+    }
+
+    private int getScrollHeight (int numPresets) {
+        int numRows = (numPresets + 1) / 2;
+        int heightFromRows = numRows * 24;
+        int heightFromSpaces = 0;
+        if (numRows > 1)
+            heightFromSpaces = (numRows-1) * 10;
+
+        return heightFromSpaces + heightFromRows;
+    }
+
     public enum BUTTON {
-        PAINT_BRUSH, PAINT_BUCKET, ERASER, ADD_BRUSH
+        PAINT_BRUSH, PAINT_BUCKET, ERASER, ADD_BRUSH, OTHER
     }
 
     public enum REFRESHABLE {

@@ -1,12 +1,14 @@
 import java.awt.*;
 import java.awt.event.*;
+import javax.swing.JPanel;
 import java.util.HashMap;
+import java.util.HashSet;
 
 public class InputHandler implements KeyListener, MouseListener, MouseMotionListener{
     private HashMap<Object,Application.BUTTON> buttonMappings;
     private HashMap<Object,Application.REFRESHABLE> displayMappings;
     private Application application;
-    private boolean[] buttonIsPressed;
+    private HashSet<Object> pressedButtons;
     private HashMap<Character, Integer> drawableIndicies;
     private boolean[] hasBeenPressed;
     private final char[] drawables = {'`', '.', '-', '\'', ':', '_', ',', '^', '=', ';', '>', '<', '+',
@@ -15,30 +17,30 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
             'j', 'y', 'a', ']', '2', 'E', 'S', 'w', 'q', 'k', 'P', '6', 'h', '9', 'd', '4', 'V', 'p',
             'O', 'G', 'b', 'U', 'A', 'K', 'X', 'H', 'm', '8', 'R', 'D', '#', '$', 'B', 'g', '0', 'M',
             'N', 'W', 'Q', '%', '&', '@'};
-    public InputHandler (Application application, Application.BUTTON[] buttons, Object[] buttonComponents,
-                         Application.REFRESHABLE[] displays, Object[] displayComponents, Container[] clickables,
-                         Container[] dragables) {
+    public InputHandler (Application application) {
+        this.application = application;
         buttonMappings = new HashMap<>();
         displayMappings = new HashMap<>();
-        for (int i = 0; i < buttons.length; i++)
-            buttonMappings.put(buttonComponents[i],buttons[i]);
-        for (int i = 0; i < displays.length; i++)
-            displayMappings.put(displayComponents[i],displays[i]);
-        application.addKeyListener(this);
-        for (Container clickable : clickables)
-            clickable.addMouseListener(this);
-        for (Container dragable : dragables)
-            dragable.addMouseMotionListener(this);
-        this.application = application;
-        buttonIsPressed = new boolean[buttons.length];
-        for (int i = 0; i < buttonIsPressed.length; i++)
-            buttonIsPressed[i] = false;
+        pressedButtons = new HashSet<>();
         drawableIndicies = new HashMap<>();
+
+        application.addKeyListener(this);
+
         hasBeenPressed = new boolean[drawables.length];
-        for (int i = 0; i < hasBeenPressed.length; i++)
-            hasBeenPressed[i] = false;
-        for (int i = 0; i < drawables.length; i++)
+        for (int i = 0; i < hasBeenPressed.length; i++) {
             drawableIndicies.put(drawables[i],i);
+            hasBeenPressed[i] = false;
+        }
+    }
+
+    public void addButton (Container realObject, Application.BUTTON mappingValue) {
+        buttonMappings.put(realObject,mappingValue);
+        realObject.addMouseListener(this);
+    }
+
+    public void addDraggable (Container realObject, Application.REFRESHABLE display) {
+        displayMappings.put(realObject,display);
+        realObject.addMouseMotionListener(this);
     }
 
     @Override
@@ -84,9 +86,9 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
     public void mousePressed(MouseEvent e) {
         System.out.println("Pressed");
 
-        if (buttonMappings.containsKey(e.getSource()) && !buttonIsPressed[buttonMappings.get(e.getSource())
-                .ordinal()]) {
-            application.renderPress(buttonMappings.get(e.getSource()));
+        if (buttonMappings.containsKey(e.getSource()) && !pressedButtons.contains(e.getSource())) {
+            if (buttonMappings.get(e.getSource()) != Application.BUTTON.OTHER)
+                application.renderPress(buttonMappings.get(e.getSource()));
             switch (buttonMappings.get(e.getSource())) {
                 case PAINT_BRUSH:
                     application.selectTool(Application.TOOL.BRUSH);
@@ -96,8 +98,15 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
                     break;
                 case PAINT_BUCKET:
                     application.selectTool(Application.TOOL.BUCKET);
+                    break;
+                case ADD_BRUSH:
+                    application.addPreset();
+                    break;
+                case OTHER:
+                    application.renderPressOnDynamicButton((JPanel) e.getSource());
+                    application.answerDynamicButton((JPanel) e.getSource());
             }
-            buttonIsPressed[buttonMappings.get(e.getSource()).ordinal()] = true;
+            pressedButtons.add(e.getSource());
         }
 
 //        if (!buttonMappings.containsKey(e.getSource())) {
@@ -109,8 +118,12 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
     public void mouseReleased(MouseEvent e) {
         System.out.println("Released");
         if (buttonMappings.containsKey(e.getSource())) {
-            application.renderButtonUnpressed(buttonMappings.get(e.getSource()));
-            buttonIsPressed[buttonMappings.get(e.getSource()).ordinal()] = false;
+            Application.BUTTON mapping = buttonMappings.get(e.getSource());
+            if (mapping != Application.BUTTON.OTHER)
+                application.renderButtonUnpressed(buttonMappings.get(e.getSource()));
+            else
+                application.renderDynamicButtonUnpressed((JPanel) e.getSource());
+            pressedButtons.remove(e.getSource());
         }
     }
 
