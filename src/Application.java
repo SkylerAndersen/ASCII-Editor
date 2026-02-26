@@ -41,6 +41,8 @@ public class Application extends JFrame {
     private InputHandler inputHandler;
     private int numPresets;
     private HashSet<JPanel> presetButtons;
+    private JLabel gridDisplay;
+    private char[][] grid;
     private final char[] chars = {'`', ' ', '.', ' ', '-', ' ', '\'', ' ', ':', ' ', '_', ' ', ',', ' ', '^', ' ',
             '=', ' ', ';', ' ', '>', ' ', '<', ' ', '+', ' ', '!', ' ', 'r', ' ', 'c', ' ', '*', ' ', '/', ' ', 'z',
             ' ', '?', ' ', 's', ' ', 'L', ' ', 'T', ' ', 'v', ' ', ')', ' ', 'J', ' ', '7', ' ', '(', ' ', '|', ' ',
@@ -78,9 +80,24 @@ public class Application extends JFrame {
 
     }
 
+    public void draw (int x, int y) {
+        int j = x * 73 / 800;
+        int i = y * 35 / 772;
+
+        if (i < 0 || j < 0 || i >= grid.length || j >= grid[0].length)
+            return;
+
+        char drawChar;
+        if (previewChar == null || previewChar.getText() == null)
+            return;
+
+        drawChar = previewChar.getText().charAt(0);
+        grid[i][j] = drawChar;
+    }
+
     public void addPreset () {
         scheduler.runInXMillis(0,() -> {
-            BufferedImage copy = new BufferedImage(16,16,BufferedImage.TYPE_INT_ARGB);
+            BufferedImage copy = new BufferedImage(16,16, BufferedImage.TYPE_INT_ARGB);
             copy.getGraphics().drawImage(brushPreviewImage,0,0,null);
             copy.flush();
             ImageIcon icon = new ImageIcon(copy);
@@ -118,7 +135,8 @@ public class Application extends JFrame {
             return;
 
 //        System.out.println("We have a preset button");
-        BufferedImage imageToLoad = (BufferedImage) ((ImageIcon) ((JLabel) buttonComponent.getComponent(0)).getIcon()).getImage();
+        BufferedImage imageToLoad = (BufferedImage) ((ImageIcon) ((JLabel) buttonComponent.getComponent(0))
+                .getIcon()).getImage();
         for (int x = 0; x < brushPreviewImage.getWidth(); x++) {
             for (int y = 0; y < brushPreviewImage.getHeight(); y++) {
                 brushPreviewImage.setRGB(x,y,imageToLoad.getRGB(x,y));
@@ -153,6 +171,23 @@ public class Application extends JFrame {
             brushPreviewImage.flush();
             ((ImageIcon) ((JLabel) brushEditor.getComponent(0)).getIcon()).setImage(resizeBrush());
             brushEditor.repaint();
+        }
+
+        if (element == REFRESHABLE.MAIN) {
+            if (grid == null || gridDisplay == null || gridDisplay.getText() == null)
+                return;
+            String[] lines = new String[grid.length];
+            for (int i = 0; i < grid.length; i++) {
+                lines[i] = new String(grid[i]);
+            }
+            StringBuilder newText = new StringBuilder("<html><body><pre>");
+            for (int i = 0; i < lines.length; i++) {
+                newText.append(lines[i]);
+                newText.append("<br>");
+            }
+            newText.append("</pre></body></html>");
+            gridDisplay.setText(newText.toString());
+            displayMappings.get(REFRESHABLE.MAIN).repaint();
         }
     }
 
@@ -252,6 +287,7 @@ public class Application extends JFrame {
 
         inputHandler.addDraggable(selectionSlider, REFRESHABLE.SLIDER);
         inputHandler.addDraggable(brushEditor, REFRESHABLE.BRUSH);
+        inputHandler.addDraggable(displayMappings.get(REFRESHABLE.MAIN), REFRESHABLE.MAIN);
 
         for (Application.BUTTON button : buttonMappings.keySet())
             inputHandler.addButton(buttonMappings.get(button),button);
@@ -461,8 +497,24 @@ public class Application extends JFrame {
         leftSidebar.add(addBrushButton);
         leftSidebar.add(presetScrollArea);
 
-        add(mainArea,BorderLayout.CENTER);
         add(leftSidebar,BorderLayout.WEST);
+
+        gridDisplay = new JLabel();
+        gridDisplay.setHorizontalAlignment(SwingConstants.LEFT);
+        gridDisplay.setVerticalAlignment(SwingConstants.TOP);
+        gridDisplay.setFont(MONOSPACED);
+        gridDisplay.setForeground(WHITE);
+        grid = new char[200][200];
+        mainArea.setLayout(lockCornerLayoutManager());
+        mainArea.add("",gridDisplay);
+        add(mainArea,BorderLayout.CENTER);
+
+        for (int i = 0; i < grid.length; i++) {
+            for (int j = 0; j < grid[0].length; j++) {
+                grid[i][j] = ' ';
+            }
+        }
+        refresh(REFRESHABLE.MAIN);
     }
 
     private JPanel getPreset (int i) {
@@ -477,7 +529,8 @@ public class Application extends JFrame {
 
         JLabel label = new JLabel();
         label.setText("Circle");
-        label.setIcon(new ImageIcon (paintBrush.getImage().getScaledInstance(16,16,Image.SCALE_AREA_AVERAGING)));
+        label.setIcon(new ImageIcon (paintBrush.getImage().getScaledInstance(16,16,
+                Image.SCALE_AREA_AVERAGING)));
         label.setHorizontalAlignment(SwingConstants.LEFT);
         label.setBorder(BorderFactory.createEmptyBorder(3,3,3,3));
         label.setForeground(BLACK);
@@ -486,6 +539,42 @@ public class Application extends JFrame {
         inputHandler.addButton(output,BUTTON.OTHER);
 
         return output;
+    }
+
+    private LayoutManager lockCornerLayoutManager () {
+        return new LayoutManager() {
+            private JLabel grid;
+            @Override
+            public void addLayoutComponent(String name, Component comp) {
+                if (this.grid != null || !(comp instanceof JLabel))
+                    return;
+
+                this.grid = (JLabel) comp;
+            }
+
+            @Override
+            public void removeLayoutComponent(Component comp) {
+
+            }
+
+            @Override
+            public Dimension preferredLayoutSize(Container parent) {
+                return parent.getSize();
+            }
+
+            @Override
+            public Dimension minimumLayoutSize(Container parent) {
+                return new Dimension(0,0);
+            }
+
+            @Override
+            public void layoutContainer(Container parent) {
+                if (this.grid == null)
+                    return;
+
+                this.grid.setBounds(0,0,parent.getWidth(),parent.getHeight());
+            }
+        };
     }
 
     private int getScrollHeight (int numPresets) {

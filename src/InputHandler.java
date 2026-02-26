@@ -163,6 +163,12 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
                     application.drawPaintBrush(x,y);
                     application.refresh(Application.REFRESHABLE.BRUSH);
                     break;
+                case MAIN:
+                    x = e.getX();
+                    y = e.getY();
+                    application.draw(x,y);
+                    application.refresh(Application.REFRESHABLE.MAIN);
+                    break;
             }
         }
     }
