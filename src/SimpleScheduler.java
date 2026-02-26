@@ -24,7 +24,7 @@ public class SimpleScheduler {
     }
     public void runInXMillis (int delay, Runnable task) {
         synchronized (notifier) {
-            System.out.println("Queued task for: " + delay);
+//            System.out.println("Queued task for: " + delay);
             tasks.addLast(new Pair(System.currentTimeMillis()+delay,task));
             notifier.notifyAll();
         }

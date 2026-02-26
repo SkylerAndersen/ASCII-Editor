@@ -113,11 +113,11 @@ public class Application extends JFrame {
     }
 
     public void answerDynamicButton (JPanel buttonComponent) {
-        System.out.println("answering");
+//        System.out.println("answering");
         if (!presetButtons.contains(buttonComponent))
             return;
 
-        System.out.println("We have a preset button");
+//        System.out.println("We have a preset button");
         BufferedImage imageToLoad = (BufferedImage) ((ImageIcon) ((JLabel) buttonComponent.getComponent(0)).getIcon()).getImage();
         for (int x = 0; x < brushPreviewImage.getWidth(); x++) {
             for (int y = 0; y < brushPreviewImage.getHeight(); y++) {
@@ -126,7 +126,7 @@ public class Application extends JFrame {
         }
         brushPreviewImage.flush();
         refresh(REFRESHABLE.BRUSH);
-        System.out.println("refreshing");
+//        System.out.println("refreshing");
     }
 
     public void selectTool (TOOL tool) {
@@ -172,7 +172,7 @@ public class Application extends JFrame {
     }
 
     public synchronized void renderButtonUnpressed (BUTTON button) {
-        System.out.println("render method called");
+//        System.out.println("render method called");
         // compute time since press
         long longTimeSincePress = System.currentTimeMillis() - timeOfLastPress.get(button);
         int timeSincePress = (longTimeSincePress > Integer.MAX_VALUE) ? Integer.MAX_VALUE : (int) longTimeSincePress;
@@ -190,7 +190,7 @@ public class Application extends JFrame {
     }
 
     public synchronized void renderDynamicButtonUnpressed (JPanel button) {
-        System.out.println("render unpressed called");
+//        System.out.println("render unpressed called");
         // compute time since press
         long longTimeSincePress = System.currentTimeMillis() - timeOfLastPress.get(BUTTON.OTHER);
         int timeSincePress = (longTimeSincePress > Integer.MAX_VALUE) ? Integer.MAX_VALUE : (int) longTimeSincePress;
@@ -234,7 +234,7 @@ public class Application extends JFrame {
     }
 
     public void setSliderPos (int offset) {
-        System.out.println("Pos set to: " + offset);
+//        System.out.println("Pos set to: " + offset);
         sliderNob.setBounds(offset,0,32,16);
         selectionSlider.add(sliderNob);
         int offsetIntoChars = (int) ((offset / 118.0) * chars.length);

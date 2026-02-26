@@ -84,7 +84,7 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
 
     @Override
     public void mousePressed(MouseEvent e) {
-        System.out.println("Pressed");
+//        System.out.println("Pressed");
 
         if (buttonMappings.containsKey(e.getSource()) && !pressedButtons.contains(e.getSource())) {
             if (buttonMappings.get(e.getSource()) != Application.BUTTON.OTHER)
@@ -116,7 +116,7 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
 
     @Override
     public void mouseReleased(MouseEvent e) {
-        System.out.println("Released");
+//        System.out.println("Released");
         if (buttonMappings.containsKey(e.getSource())) {
             Application.BUTTON mapping = buttonMappings.get(e.getSource());
             if (mapping != Application.BUTTON.OTHER)
@@ -145,7 +145,7 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
                 displayObject = displayObject.getParent();
             }
             if (!displayMappings.containsKey(displayObject)) {
-                System.out.println("Can't find container.");
+//                System.out.println("Can't find container.");
                 return;
             }
 
