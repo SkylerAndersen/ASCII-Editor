@@ -84,14 +84,16 @@ public class Application extends JFrame {
         int j = x * 73 / 800;
         int i = y * 35 / 772;
 
+        // guard against drawing outside the grid
         if (i < 0 || j < 0 || i >= grid.length || j >= grid[0].length)
             return;
 
-        char drawChar;
-        if (previewChar == null || previewChar.getText() == null)
+        // ensure if we need a char to draw, one exists
+        if (selectedTool != TOOL.ERASER && (previewChar == null || previewChar.getText() == null) )
             return;
 
-        drawChar = previewChar.getText().charAt(0);
+        // select draw char and draw
+        char drawChar = (selectedTool == TOOL.ERASER) ? ' ' : previewChar.getText().charAt(0);
         grid[i][j] = drawChar;
     }
 
