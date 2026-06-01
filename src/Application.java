@@ -5,6 +5,7 @@ import java.awt.*;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.InputStream;
 import java.util.HashMap;
 import java.util.HashSet;
 
@@ -17,6 +18,7 @@ public class Application extends JFrame {
     private final Color BLUE_SHADOW = new Color(34,108,160);
     private final Color BLACK_SHADOW = new Color(32,43,51);
     private final Font MONOSPACED = new Font("Monospaced",Font.PLAIN,18);
+    private final boolean DEV_MODE_ENABLED;
     private ImageIcon paintBrush, eraser, paintBucket;
     private final SimpleScheduler scheduler;
     private HashMap<Application.BUTTON,Long> timeOfLastPress;
@@ -53,7 +55,9 @@ public class Application extends JFrame {
             ' ', 'h', ' ', '9', ' ', 'd', ' ', '4', ' ', 'V', ' ', 'p', ' ', 'O', ' ', 'G', ' ', 'b', ' ', 'U', ' ',
             'A', ' ', 'K', ' ', 'X', ' ', 'H', ' ', 'm', ' ', '8', ' ', 'R', ' ', 'D', ' ', '#', ' ', '$', ' ', 'B',
             ' ', 'g', ' ', '0', ' ', 'M', ' ', 'N', ' ', 'W', ' ', 'Q', ' ', '%', ' ', '&', ' ', '@'};
-    public Application () {
+    public Application (boolean devMode) {
+        DEV_MODE_ENABLED = devMode;
+
         scheduler = new SimpleScheduler();
         if (!scheduler.ok() || !loadIcons())
             return;
@@ -345,9 +349,30 @@ public class Application extends JFrame {
         String dir = System.getProperty("user.dir") + "/src/res/";
         try {
             Image[] temp = new Image[3];
-            temp[0] = ImageIO.read(new File(dir + "paint-brush.png"));
-            temp[1] = ImageIO.read(new File(dir + "eraser.png"));
-            temp[2] = ImageIO.read(new File(dir + "paint-bucket.png"));
+            if (DEV_MODE_ENABLED) {
+                temp[0] = ImageIO.read(new File(dir + "paint-brush.png"));
+                temp[1] = ImageIO.read(new File(dir + "eraser.png"));
+                temp[2] = ImageIO.read(new File(dir + "paint-bucket.png"));
+            } else {
+                InputStream res1 = null;
+                InputStream res2 = null;
+                InputStream res3 = null;
+
+                // read from jar
+                try {
+                    res1 = getClass().getResourceAsStream("/res/paint-brush.png");
+                    res2 = getClass().getResourceAsStream("/res/eraser.png");
+                    res3 = getClass().getResourceAsStream("/res/paint-bucket.png");
+                    if (res1 == null || res2 == null || res3 == null)
+                        throw new Exception();
+                } catch (Exception e) {
+                    throw new RuntimeException("[Load Error]: Failed to read icons from Jar.");
+                }
+
+                temp[0] = ImageIO.read(res1);
+                temp[1] = ImageIO.read(res2);
+                temp[2] = ImageIO.read(res3);
+            }
             for (int i = 0; i < 3; i++) {
                 BufferedImage currImage = (BufferedImage) temp[i];
                 for (int x = 0; x < currImage.getWidth(); x++) {
