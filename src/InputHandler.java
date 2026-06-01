@@ -1,4 +1,5 @@
 import java.awt.*;
+import java.awt.datatransfer.StringSelection;
 import java.awt.event.*;
 import javax.swing.JPanel;
 import java.util.HashMap;
@@ -17,6 +18,7 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
             'j', 'y', 'a', ']', '2', 'E', 'S', 'w', 'q', 'k', 'P', '6', 'h', '9', 'd', '4', 'V', 'p',
             'O', 'G', 'b', 'U', 'A', 'K', 'X', 'H', 'm', '8', 'R', 'D', '#', '$', 'B', 'g', '0', 'M',
             'N', 'W', 'Q', '%', '&', '@'};
+    private boolean hasBeenPressedCtrlC;
     public InputHandler (Application application) {
         this.application = application;
         buttonMappings = new HashMap<>();
@@ -31,6 +33,7 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
             drawableIndicies.put(drawables[i],i);
             hasBeenPressed[i] = false;
         }
+        hasBeenPressedCtrlC = false;
     }
 
     public void addButton (Container realObject, Application.BUTTON mappingValue) {
@@ -50,6 +53,21 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
 
     @Override
     public void keyPressed(KeyEvent e) {
+        boolean isControlC = (e.isControlDown() || e.isMetaDown()) && (e.getKeyChar() == 'c' || e.getKeyChar() == 'C');
+        if (isControlC && !hasBeenPressedCtrlC) {
+            // get copy content
+            String content = application.toString();
+
+            // copy to clipboard
+            java.awt.datatransfer.StringSelection selection = new StringSelection(content);
+            java.awt.datatransfer.Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
+            clipboard.setContents(selection,null);
+
+            // say has been pressed
+            hasBeenPressedCtrlC = true;
+            return;
+        }
+
         if (!drawableIndicies.containsKey(e.getKeyChar()))
             return;
 
@@ -70,6 +88,11 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
 
     @Override
     public void keyReleased(KeyEvent e) {
+        boolean isControlC = (e.isControlDown() || e.isMetaDown()) && (e.getKeyChar() == 'c' || e.getKeyChar() == 'C');
+        if (isControlC)
+            hasBeenPressedCtrlC = false;
+
+        // general case
         if (!drawableIndicies.containsKey(e.getKeyChar()))
             return;
 
@@ -167,7 +190,7 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
                     x = e.getX();
                     y = e.getY();
                     application.draw(x,y);
-                    application.refresh(Application.REFRESHABLE.MAIN);
+                    application.scheduleMainRefresh();
                     break;
             }
         }

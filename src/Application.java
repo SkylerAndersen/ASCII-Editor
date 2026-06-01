@@ -43,6 +43,7 @@ public class Application extends JFrame {
     private HashSet<JPanel> presetButtons;
     private JLabel gridDisplay;
     private char[][] grid;
+    private boolean mainRefreshComing;
     private final char[] chars = {'`', ' ', '.', ' ', '-', ' ', '\'', ' ', ':', ' ', '_', ' ', ',', ' ', '^', ' ',
             '=', ' ', ';', ' ', '>', ' ', '<', ' ', '+', ' ', '!', ' ', 'r', ' ', 'c', ' ', '*', ' ', '/', ' ', 'z',
             ' ', '?', ' ', 's', ' ', 'L', ' ', 'T', ' ', 'v', ' ', ')', ' ', 'J', ' ', '7', ' ', '(', ' ', '|', ' ',
@@ -77,24 +78,68 @@ public class Application extends JFrame {
         numPresets = 0;
         setSliderPos(0);
         selectedTool = TOOL.BRUSH;
+        mainRefreshComing = false;
+    }
 
+    public String toString () {
+        String output = "";
+
+        // flatten grid
+        for (int i = 0; i < grid.length; i++) {
+            String temp = new String(grid[i]) + '\n'; // append line
+            output += temp; // add temp to output
+        }
+
+        return output;
     }
 
     public void draw (int x, int y) {
         int j = x * 73 / 800;
         int i = y * 35 / 772;
 
-        // guard against drawing outside the grid
-        if (i < 0 || j < 0 || i >= grid.length || j >= grid[0].length)
-            return;
+        // center the brush from the brush editor
+        i -= 8;
+        j -= 8;
 
         // ensure if we need a char to draw, one exists
         if (selectedTool != TOOL.ERASER && (previewChar == null || previewChar.getText() == null) )
             return;
 
-        // select draw char and draw
+        // select draw char
         char drawChar = (selectedTool == TOOL.ERASER) ? ' ' : previewChar.getText().charAt(0);
-        grid[i][j] = drawChar;
+
+        // define x and y for the editor screen
+        for (y = 0; y < 16; y++) {
+            for (x = 0; x < 16; x++) {
+                // check if we should draw here
+                if (brushPreviewImage.getRGB(x,y) != WHITE.getRGB()) {
+                    j++;
+                    continue;
+                }
+
+                // guard against drawing outside the grid
+                if (i < 0 || j < 0 || i >= grid.length || j >= grid[0].length) {
+                    j++;
+                    continue;
+                }
+
+                grid[i][j] = drawChar;
+                j++;
+            }
+            j -= 16;
+            i++;
+        }
+    }
+
+    public void scheduleMainRefresh () {
+        if (mainRefreshComing)
+            return;
+
+        mainRefreshComing = true;
+        scheduler.runInXMillis(2,() -> {
+            refresh(Application.REFRESHABLE.MAIN);
+            mainRefreshComing = false;
+        });
     }
 
     public void addPreset () {
